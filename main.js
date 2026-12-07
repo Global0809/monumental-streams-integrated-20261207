@@ -309,8 +309,8 @@ async function showPhase(request) {
       },
       onComplete: () => markComplete(world),
       onOpenSource: (route, target, id) => openSourceFromMyWeb(phase, route, target, id),
-      onIssue: () => {
-        if (alive()) setNotice('The workspace could not save that change. Retry from MyWeb.');
+      onIssue: (message) => {
+        if (alive()) setNotice(message);
       },
     });
   } catch (error) {

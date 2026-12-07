@@ -2,7 +2,7 @@ const percent = value => `${value}%`
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
 const formatNumber = index => String(index + 1).padStart(2, '0')
 const POSTER_ANCHORS = [[216.2, 467.9], [529.1, 427.9], [820.3, 406.1], [1089.2, 425.1], [1410.7, 453.9]]
-const sceneUrl = new URL('./scene.js', import.meta.url)
+const sceneUrl = new URL('./scene.bundle.js', import.meta.url)
 const styleUrl = new URL('./landscape.css', import.meta.url)
 let sceneLibrary
 

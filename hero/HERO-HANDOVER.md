@@ -4,6 +4,18 @@ The Passage opens on the temporary moonlit terrain built by AICANFEEL. Each scul
 
 The current scene uses procedural geometry and a local Three.js browser build. The desktop fallback image is a still of the authored scene. A lightweight portrait illustration keeps the markers usable with WebGL unavailable. All hero assets live in this directory.
 
+## Regenerate the browser bundle
+
+Make geometry and lighting changes in `scene.js`. From the integrated `site/` directory, run this command with esbuild `0.28.1` available on the command path.
+
+```powershell
+esbuild ./hero/scene.js --bundle --format=esm --platform=browser --target=es2022 --minify --tree-shaking=true --legal-comments=inline --outfile=./hero/scene.bundle.js
+```
+
+`landscape.js` loads the generated `scene.bundle.js` for the default landscape. The handover includes the authored `scene.js`, the original Three.js inputs, and `vendor/LICENSE-three.txt`. The generated bundle preserves the Three.js copyright and MIT identifiers.
+
+The integrated preview passed from a nested project path with a same-origin script policy on the host. The browser fetched `scene.bundle.js` as a single renderer module. WebGL startup, desktop wheel and keyboard navigation, touch swipe and entry, the no-WebGL poster route, and the replacement-renderer hook all passed. The release-check bundle was 579,973 bytes and matched the bundle used for the controlled comparison.
+
 ## Swap the placeholder for the rendered hero
 
 Keep `landscape.js` as the host entry point. Its `mountHero(container, options)` method accepts the phase list and the host's navigation callbacks. A final renderer can be injected through the optional `createScene` method on `options`. The host phase IDs, destination routes and browser history stay in the host app.

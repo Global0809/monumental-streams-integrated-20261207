@@ -1,4 +1,5 @@
-import { phase4WorkspaceCallbacks } from './worlds/myweb/workspace-bridge.mjs';
+import { createWorkspaceStore } from './workspace-store.js';
+import { mergePhase4Workspace } from './worlds/myweb/workspace-bridge.mjs';
 
 const storageKey = 'aicanfeel.monumental.integrated.workspace.v1';
 const hostFormat = 'monumental-workspace';
@@ -115,92 +116,91 @@ function checkedWorkspace(raw, allowMyWebFormat = false) {
   return { ...snapshot, items: checkedItems, collections, links, systems, desk };
 }
 
-function read(storage) {
-  const raw = storage.getItem(storageKey);
-  return raw === null ? blankWorkspace() : checkedWorkspace(raw);
-}
-
-function get() {
-  return read(globalThis.localStorage);
-}
-
-function persist(storage, json) {
-  checkedWorkspace(json);
-  try {
-    storage.setItem(storageKey, json);
-    requireValid(storage.getItem(storageKey) === json, 'The saved workspace could not be verified.');
-  } catch (error) {
-    throw new Error('Your browser could not save the Monumental workspace.', { cause: error });
-  }
-  return true;
-}
-
-async function withWorkspaceLock(operation) {
-  const locks = globalThis.navigator?.locks;
-  // On browsers without Web Locks, keep every storage read and write synchronous.
-  return locks ? locks.request(storageKey, operation) : operation();
-}
-
-function save(record) {
-  return withWorkspaceLock(() => {
-    requireValid(record && typeof record === 'object' && !Array.isArray(record), 'This workspace record is invalid.');
-    const storage = globalThis.localStorage;
-    const snapshot = read(storage);
-    const index = snapshot.items.findIndex(item => item.id === record.id);
-    const existing = snapshot.items[index];
-    requireValid(!existing || existing.kind === record.kind, 'Another workspace record already uses this ID.');
-
-    const item = {
-      ...existing,
-      id: record.id,
-      kind: record.kind,
-      title: recordText(record.title, 90, true),
-      body: recordText(record.body, 7000),
-      source: recordText(record.source, 130),
-      updated: Math.max(existing?.updated ?? 0, Date.now()),
-    };
-    if (existing) snapshot.items[index] = item;
-    else snapshot.items.push(item);
-    return persist(storage, JSON.stringify(snapshot));
-  });
-}
-
-export const workspace = { get, save };
-
-function preserveEnergyNoteSources(json, previous) {
+function preserveEnergyNoteSources(next, previous) {
   const origins = new Map(previous.items
     .filter(item => item.kind === 'note' && /^p3-[a-f0-9]{64}$/.test(item.id) && item.source.startsWith('MO Energy / '))
     .map(item => [item.id, item.source]));
-  if (!origins.size) return json;
-
-  const next = JSON.parse(json);
-  let changed = false;
   for (const item of next.items) {
     const source = origins.get(item.id);
     // The authored MyWeb note editor sends its default label for edited notes.
     if (source && item.kind === 'note' && item.source === 'MyWeb · personal note') {
       item.source = source;
-      changed = true;
     }
   }
-  return changed ? JSON.stringify(next) : json;
+  return next;
 }
 
-export function myWebCallbacks() {
-  const bridge = phase4WorkspaceCallbacks({
-    read: get,
-    write(json, expected) {
-      const storage = globalThis.localStorage;
-      if (JSON.stringify(read(storage)) !== JSON.stringify(expected)) return false;
-      return persist(storage, preserveEnergyNoteSources(json, expected));
-    },
-  });
+export function createWorkspace({
+  store = createWorkspaceStore(),
+  readLegacy = () => globalThis.localStorage.getItem(storageKey),
+} = {}) {
+  let cached = blankWorkspace();
 
-  return {
-    initialWorkspace: bridge.initialWorkspace,
-    onChange: raw => withWorkspaceLock(() => {
-      checkedWorkspace(raw, true);
-      return bridge.onChange(raw);
-    }),
-  };
+  async function transact(change) {
+    let committed;
+    await store.transact(stored => {
+      // A missing row is the only time the old localStorage value is consulted.
+      const raw = stored === undefined ? (readLegacy() ?? JSON.stringify(blankWorkspace())) : stored;
+      const current = checkedWorkspace(raw);
+      if (!change) {
+        committed = current;
+        return raw;
+      }
+      const next = JSON.stringify(change(current));
+      committed = checkedWorkspace(next);
+      return next;
+    });
+    cached = committed;
+  }
+
+  function get() {
+    return structuredClone(cached);
+  }
+
+  async function prepare() {
+    await transact();
+  }
+
+  async function save(record) {
+    requireValid(record && typeof record === 'object' && !Array.isArray(record), 'This workspace record is invalid.');
+    await transact(snapshot => {
+      const index = snapshot.items.findIndex(item => item.id === record.id);
+      const existing = snapshot.items[index];
+      requireValid(!existing || existing.kind === record.kind, 'Another workspace record already uses this ID.');
+
+      const item = {
+        ...existing,
+        id: record.id,
+        kind: record.kind,
+        title: recordText(record.title, 90, true),
+        body: recordText(record.body, 7000),
+        source: recordText(record.source, 130),
+        updated: Math.max(existing?.updated ?? 0, Date.now()),
+      };
+      if (existing) snapshot.items[index] = item;
+      else snapshot.items.push(item);
+      return snapshot;
+    });
+    return true;
+  }
+
+  function myWebCallbacks() {
+    let baseline = get();
+    return {
+      initialWorkspace: JSON.stringify(baseline),
+      async onChange(raw) {
+        const incoming = checkedWorkspace(raw, true);
+        await transact(current => {
+          const merged = mergePhase4Workspace({ base: baseline, next: incoming, current });
+          return preserveEnergyNoteSources(merged, current);
+        });
+        // The frame has seen its own snapshot, including after a merge added other tabs' work.
+        baseline = incoming;
+      },
+    };
+  }
+
+  return { workspace: { get, prepare, save }, myWebCallbacks };
 }
+
+export const { workspace, myWebCallbacks } = createWorkspace();

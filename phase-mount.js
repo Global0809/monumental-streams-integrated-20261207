@@ -74,6 +74,15 @@ export async function mountWorld(container, world, query, options) {
   const frameTitle = `Phase ${world.number} · ${world.title}`;
   let frame, dispose, flush;
 
+  if (world.id === 'energy' || world.id === 'myweb') {
+    try {
+      await workspace.prepare();
+    } catch {
+      if (!signal.aborted) onIssue('The saved workspace could not load. You can still explore this phase.');
+    }
+    signal.throwIfAborted();
+  }
+
   if (world.id === 'threshold') {
     const { connectPhaseOne } = await import('./worlds/threshold/integration/phase-one.mjs');
     signal.throwIfAborted();
@@ -121,7 +130,7 @@ export async function mountWorld(container, world, query, options) {
       initialTarget,
       onExit,
       onOpenSource,
-      onError: onIssue,
+      onError: () => onIssue('The workspace could not save that change. Retry from MyWeb.'),
     });
     frame = phase.element;
     dispose = phase.dispose;
