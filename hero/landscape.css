@@ -1,0 +1,186 @@
+.m-landscape {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  touch-action: pan-y pinch-zoom;
+  cursor: grab;
+  contain: layout paint;
+  background: #0e1421;
+}
+
+.m-landscape--dragging { cursor: grabbing; }
+.m-landscape[data-active="false"] { pointer-events: none; }
+
+.m-landscape__canvas,
+.m-landscape__poster,
+.m-landscape__veil,
+.m-landscape__markers {
+  position: absolute;
+  inset: 0;
+}
+
+.m-landscape__canvas,
+.m-landscape__poster,
+.m-landscape__veil {
+  height: 100%;
+  width: 100%;
+  pointer-events: none;
+}
+
+.m-landscape__poster {
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 70% 40%, #b28c6f 0.27%, #8f716a 1.2%, transparent 14%),
+    linear-gradient(175deg, #0e1524 2%, #222536 48%, #515164 65%, #222936 100%);
+}
+
+.m-landscape__poster::before,
+.m-landscape__poster::after {
+  position: absolute;
+  inset: 33% -15% -6%;
+  content: "";
+  transform: rotate(-5deg);
+}
+
+@media (min-aspect-ratio: 4/3) {
+  .m-landscape__poster::after {
+    inset: 0;
+    transform: none;
+    clip-path: none;
+    background: url('./landscape-poster.jpg') center / cover no-repeat;
+  }
+}
+
+.m-landscape__poster::before {
+  background: linear-gradient(118deg, #2c2e3c, #556279 35%, #333a4c 54%, #5e6676 76%, #323749);
+  clip-path: polygon(0 9%, 8% 4%, 13% 21%, 18% 11%, 25% 19%, 28% 7%, 34% 24%, 42% 18%, 48% 31%, 57% 20%, 67% 37%, 78% 27%, 82% 14%, 91% 31%, 100% 10%, 100% 100%, 0 100%);
+}
+
+.m-landscape__poster::after {
+  inset: 39% -12% -21%;
+  transform: rotate(-10deg);
+  background:
+    conic-gradient(from -46deg at 29% 30%, #414a59 0deg 88deg, #313947 89deg 181deg, #262e3b 182deg 271deg, #4c5261 272deg),
+    #2a3342;
+  clip-path: polygon(0 0, 12% 4%, 20% 24%, 29% 9%, 39% 22%, 49% 11%, 58% 28%, 66% 26%, 73% 16%, 81% 29%, 90% 22%, 100% 17%, 100% 100%, 0 100%);
+}
+
+.m-landscape__canvas {
+  display: block;
+  opacity: 0;
+  transition: opacity 360ms ease;
+}
+.m-landscape[data-rendering="webgl"] .m-landscape__canvas,
+.m-landscape[data-rendering="custom"] .m-landscape__canvas { opacity: 1; }
+.m-landscape[data-motion="reduced"] .m-landscape__canvas { transition: none; }
+
+.m-landscape__veil {
+  background:
+    linear-gradient(to bottom, #060a10ad, transparent 19%, transparent 74%, #060a10b9),
+    radial-gradient(ellipse at 56% 46%, transparent 32%, #060a1028 66%, #060a10ad 111%);
+}
+
+.m-landscape__markers { pointer-events: none; }
+.m-landscape__marker {
+  position: absolute;
+  z-index: 1;
+  left: var(--marker-x);
+  top: var(--marker-y);
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  min-width: 46px;
+  padding: 5px;
+  gap: 11px;
+  border: 0;
+  border-radius: 6px;
+  color: #f0ece8;
+  background: transparent;
+  white-space: nowrap;
+  transform: translate(-23px, -50%);
+  cursor: pointer;
+  touch-action: manipulation;
+  pointer-events: auto;
+  font: 600 0.675rem/1 system-ui, sans-serif;
+}
+
+.m-landscape__marker[hidden] { display: none; }
+.m-landscape__marker[aria-current] { z-index: 2; }
+.m-landscape__marker[data-label-side="left"] { flex-direction: row-reverse; transform: translate(calc(-100% + 23px), -50%); }
+.m-landscape__marker:focus-visible {
+  outline: 2px solid var(--marker-color, #f0c99a);
+  outline-offset: 1px;
+  background: #0a0d15e8;
+}
+
+.m-landscape__dot {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  height: 36px;
+  color: var(--marker-color, #ecc69b);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.075em;
+}
+
+.m-landscape__dot::before {
+  position: absolute;
+  inset: 5px;
+  z-index: -1;
+  content: "";
+  border: 1px solid currentColor;
+  background: #0c101acc;
+  transform: rotate(45deg);
+  transition: background 160ms ease, transform 200ms ease;
+}
+
+.m-landscape__name {
+  padding: 6px 8px;
+  border: 1px solid #f0ece824;
+  border-radius: 2px;
+  background: #0a0e18d9;
+  color: inherit;
+  text-shadow: 0 1px 1px #020205;
+}
+
+.m-landscape__marker[aria-current] .m-landscape__dot,
+.m-landscape__marker:hover .m-landscape__dot,
+.m-landscape__marker:focus-visible .m-landscape__dot { color: #0d1019; }
+.m-landscape__marker[aria-current] .m-landscape__dot::before,
+.m-landscape__marker:hover .m-landscape__dot::before,
+.m-landscape__marker:focus-visible .m-landscape__dot::before {
+  border-color: #fff3d9;
+  background: var(--marker-color, #ecc69b);
+  transform: rotate(45deg) scale(1.10);
+  box-shadow: 0 0 17px color-mix(in srgb, var(--marker-color, #ecc69b) 44%, transparent);
+}
+
+.m-landscape__marker[aria-current] .m-landscape__name {
+  border-color: var(--marker-color, #ecc69b);
+  color: #fff8f1;
+}
+
+@media (max-width: 890px) {
+  .m-landscape__marker:not([aria-current]):not(:hover):not(:focus-visible) .m-landscape__name { display: none; }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .m-landscape__marker,
+  .m-landscape__marker[data-label-side="left"] {
+    flex-direction: column;
+    gap: 4px;
+    transform: translate(-50%, -23px);
+  }
+
+  .m-landscape__dot {
+    width: 36px;
+    flex-basis: 36px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m-landscape__canvas,
+  .m-landscape__dot::before { transition: none; }
+}
